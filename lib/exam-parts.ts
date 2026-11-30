@@ -1,3 +1,4 @@
+import {repairCategorySolutions} from './category-solutions.ts';
 import {selectionMatches,formatAnswer} from './multi-choice.ts';
 import {withAnswerSizes} from './answer-size.ts';
 import type {ExamFigure} from './exam-figures.ts';
@@ -12,7 +13,7 @@ export function makeParts(text:string,marks:ExerciseMark[]):ExamPart[]{
   position=mark.end;
  }
  if(position<text.length)parts.push({text:text.slice(position)});
- return withAnswerSizes(parts);
+ return withAnswerSizes(repairCategorySolutions(parts));
 }
 export function choiceLabel(value:string){return value==='T'?'True':value==='F'?'False':value==='NI'?'No information':value;}
 export function toStudentParts(parts:ExamPart[]):ExamPart[]{return withAnswerSizes(parts).map(p=>p.kind==='figure'?{kind:p.kind,id:p.id,figure:p.figure}:p.kind==='wordbank'?{kind:p.kind,id:p.id,options:p.options,reusable:p.reusable,...(p.bankMode?{bankMode:p.bankMode}:{})}:p.answer!==undefined?{id:p.id,blank:true,...(p.wide?{wide:true}:{}),...(p.multiline!==undefined?{multiline:p.multiline}:{}),...(p.kind==='choice'||p.kind==='multi-choice'?{kind:p.kind,prompt:p.prompt,options:p.options,...(p.inline?{inline:true}:{}),...(p.groupId?{groupId:p.groupId,groupStyle:p.groupStyle}:{}),...(p.selectCount?{selectCount:p.selectCount}:{})}:p.kind==='word-gap'?{kind:p.kind,bankId:p.bankId,options:p.options}:{})}:{text:p.text});}

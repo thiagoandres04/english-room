@@ -79,7 +79,8 @@ export function extractPageText(items:PositionedText[],glyphText?:string):string
       const lineStartsItem=/^(?:\d{1,3}[.)]?\s|[A-E][.)]?\s|Score:|LISTENING|READING|Model answer)/u.test(contents[i]);
       // Long prose lines wrap to the viewport; question/answer pairs, numbered
       // items and options retain their own line. Keep real paragraph spacing.
-      const softWrap=!paragraph&&contents[i-1].length>=65&&previousRight>=rightMargin-previous.height*4&&Math.abs(currentLeft-previousLeft)<=current.height*3&&!/[?:]$/u.test(contents[i-1])&&!lineStartsItem;
+      const structuredRow=contents[i].includes(' | ')||contents[i-1].includes(' | ');
+      const softWrap=!structuredRow&&!paragraph&&contents[i-1].length>=65&&previousRight>=rightMargin-previous.height*4&&Math.abs(currentLeft-previousLeft)<=current.height*3&&!/[?:]$/u.test(contents[i-1])&&!lineStartsItem;
       text+=paragraph?'\n\n':softWrap?' ':'\n';
     }
     text+=contents[i];

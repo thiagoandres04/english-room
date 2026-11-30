@@ -54,7 +54,10 @@ export function preparePDFFormItems(input:Run[],operators:{fnArray:ArrayLike<num
     const words=new Set(bankRow.items.map(r=>r.str.trim().toLowerCase()));
     const score=rows.slice(i+1).find(r=>/^Score\s*:/i.test(extractPageText(r.items)))?.y??0;
     items=items.filter(it=>!(/^_+$/.test(it.str.trim())&&it.transform[5]<categories.y&&it.transform[5]>score));
-    items=items.map(it=>{if(it.transform[5]>=categories.y||it.transform[5]<=score||!words.has(it.str.trim().toLowerCase()))return it;const index=categoryCells.findLastIndex(c=>c.transform[4]<=it.transform[4]+5);return index>=0?{...it,str:'Example: '+it.str.trim()+' → '+categoryCells[index].str.trim()}:it;});
+    const filledCells=items.filter(it=>it.transform[5]<categories.y&&it.transform[5]>score&&words.has(it.str.trim().toLowerCase()));
+    // A single printed entry is a worked example; a populated table is the key.
+    const label=filledCells.length===1?'Example: ':'Teacher classification: ';
+    items=items.map(it=>{if(!filledCells.includes(it))return it;const index=categoryCells.findLastIndex(c=>c.transform[4]<=it.transform[4]+5);return index>=0?{...it,str:label+it.str.trim()+' → '+categoryCells[index].str.trim()}:it;});
     for(const row of [bankRow,categories]){const cells=row.items.filter(r=>/\p{L}/u.test(r.str)).sort((a,b)=>a.transform[4]-b.transform[4]);const remove=new Set(row.items);items=items.filter(it=>!remove.has(it));items.push({...cells[0],str:cells.map(c=>c.str.trim()).join(' | '),width:450});}
    }
   }

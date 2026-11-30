@@ -24,8 +24,12 @@ export function structuredSections(text:string):ExerciseMark[]{
    const rows=lines.slice(1).filter(l=>l.includes('|'));if(rows.length<2)continue;
    const words=rows[0].split('|').map(s=>s.trim()).filter(Boolean),options=rows[1].split('|').map(s=>s.trim()).filter(Boolean);
    if(words.length<2||words.length>40||options.length<2||options.length>12)continue;
-   const examples=lines.filter(l=>/^Example:/i.test(l));const fixed=examples.map(l=>/^Example:\s*(.*?)\s*→/.exec(l)?.[1]?.toLowerCase());
-   const groupId=crypto.randomUUID(),section:ExamPart[]=[{text:h[0]+'\n'+examples.join('\n')+'\n\n'},...words.filter(w=>!fixed.includes(w.toLowerCase())).map(word=>({id:crypto.randomUUID(),kind:'choice' as const,prompt:word,options,answer:'',groupId,groupStyle:'categories' as const})),{text:'\n\n'}];
+   const entries=[...block.matchAll(/(?:Example|Teacher classification):\s*([^\n→]+?)\s*→\s*([^\n]*?)(?=\s*(?:Example|Teacher classification):|\n|$)/gi)].map(m=>({word:m[1].trim(),category:m[2].trim(),private:/^Teacher/i.test(m[0])}));
+   const solved=entries.length>1||entries.some(e=>e.private);
+   const examples=solved?[]:entries.map(e=>'Example: '+e.word+' → '+e.category);
+   const fixed=solved?[]:entries.map(e=>e.word.toLowerCase());
+   const solution=(word:string)=>solved?entries.find(e=>e.word.toLowerCase()===word.toLowerCase()&&options.includes(e.category))?.category||'':'';
+   const groupId=crypto.randomUUID(),section:ExamPart[]=[{text:h[0]+'\n'+examples.join('\n')+'\n\n'},...words.filter(w=>!fixed.includes(w.toLowerCase())).map(word=>({id:crypto.randomUUID(),kind:'choice' as const,prompt:word,options,answer:solution(word),groupId,groupStyle:'categories' as const})),{text:'\n\n'}];
    result.push({id:crypto.randomUUID(),start,end,section});
   }else if(/\bWrite\s+\d{2,3}\s*[–—-]\s*\d{2,3}\s+words\b|\bWrite\b.*\b(?:story|essay|paragraph)\b/i.test(h[0])){
    const placeholders=[...block.matchAll(/_{3,}/g)];if(!placeholders.length)continue;
