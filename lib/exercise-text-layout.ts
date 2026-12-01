@@ -9,9 +9,9 @@ export function exerciseTextLines(text:string,atLineStart=true):ExerciseTextLine
  return (text.match(/[^\n]*\n|[^\n]+$/g)||[]).map((line,index)=>{
   if(index===0&&!atLineStart)return {text:line,kind:'text'};
   const content=line.replace(/\r?\n$/,'');
-  const match=/^(\d{1,3})([.)]?)([ \t]*)(?=[A-Za-zÁÉÍÓÚÜÑáéíóúüñ])/.exec(content);
+  const match=/^(\d{1,3})([.)]?)([ \t]*)(?=[A-Za-zÁÉÍÓÚÜÑáéíóúüñ"“])/.exec(content);
   const rest=match?content.slice(match[0].length):content;
   const number=match?{raw:match[1]+match[2],suffix:(match[2]?'':')')+(match[3]?'':'\u00a0')}:undefined;
-  return {text:line,kind:section.test(content)?'section':instruction.test(rest)&&(!!match||content===content.trimStart())?'heading':'text',...(number?{number}:{})};
+  return {text:line,kind:section.test(content)||/^Part \d+:\s*\S/i.test(content)?'section':instruction.test(rest)&&(!!match||content===content.trimStart())?'heading':'text',...(number?{number}:{})};
  });
 }

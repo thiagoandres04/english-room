@@ -14,7 +14,7 @@ export const schoolAuthLimits=sqliteTable('school_auth_limits',{keyHash:text('ke
 export const submissionReviews=sqliteTable('submission_reviews',{
  submissionId:text('submission_id').primaryKey().references(()=>submissions.id),
  finalGrade:real('final_grade').notNull(),feedback:text('feedback').notNull(),
- writingFeedback:text('writing_feedback').notNull(),reviewedBy:text('reviewed_by').notNull(),
+ writingFeedback:text('writing_feedback').notNull(),objectiveFeedback:text('objective_feedback').notNull().default('{}'),reviewedBy:text('reviewed_by').notNull(),
  updated:text('updated').notNull(),revision:integer('revision').notNull().default(1)
 });
 

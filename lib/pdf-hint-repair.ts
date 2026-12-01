@@ -41,8 +41,14 @@ export function recoveredTypedKeys(text:string,hints:AnswerHint[],occupied:Exerc
  for(const hint of hints){
   if(/^(?:NAME|STUDENT(?:'S)? NAME|GROUP(?:\/CLASS)?|CLASS|DATE|SCORE)\s*(?::|[_…]{2,})/i.test(normalize(hint.line)))continue;
   if(/^(?:READING|LISTENING|GRAMMAR|VOCABULARY|WRITING|SPEAKING|USE OF ENGLISH)$/i.test(normalize(hint.line)))continue;
-  const value=clean(hint.answer);if(hint.source!=='underline'||!/[\p{Lu}]{2}/u.test(value)||!/^[\p{Lu}\s’'-]+$/u.test(value))continue;
-  const rows=[...text.matchAll(flexible(hint.line))];if(rows.length!==1)continue;
+  let value=clean(hint.answer),sourceLine=hint.line;if(hint.source!=='underline')continue;
+  const capital=/[\p{Lu}]{2}/u.test(value)&&/^[\p{Lu}\s’'-]+$/u.test(value);
+  const numbered=/^\d{1,2}$/.test(value)&&/^[A-H][.)]\s/.test(normalize(hint.line));
+  const grammar=/\((?:[✘✔]\s*,?\s*)?[\p{L}][\p{L}\s'-]*\)/u.test(hint.line)&&/^[\p{L}\s’'-]+$/u.test(value);
+  if(!capital&&!numbered&&!grammar)continue;
+  if(grammar){const extended=hints.find(h=>h.source==='bold'&&normalize(h.line).includes(normalize(hint.line))&&clean(h.answer).startsWith(value+' ')&&clean(h.answer).length>value.length&&normalize(text).includes(normalize(hint.line).replace(new RegExp(escape(value)+'$'),clean(h.answer))));if(extended){value=clean(extended.answer);sourceLine=extended.line;}}
+
+  const rows=[...text.matchAll(flexible(sourceLine))];if(rows.length!==1)continue;
   const row=rows[0],keys=[...row[0].matchAll(flexible(value))];if(keys.length!==1)continue;
   const start=row.index!+keys[0].index!,end=start+keys[0][0].length;
   if([...occupied,...recovered].some(m=>m.start<end&&m.end>start))continue;

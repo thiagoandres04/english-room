@@ -3,7 +3,7 @@ import {stripPDFStudentHeader} from './pdf-student-header.ts';
 import type {ExerciseMark} from './exam-parts.ts';
 type Run=PositionedText&{fontName?:string};
 export type WordBankHint={start:number;end:number;options:string[];reusable:boolean;bankMode?:'write';gaps:{start:number;end:number;answer:string}[]};
-const header=/^\d+[.)]?\s+(?:Listen.*complete|Complete.*(?:words|verbs|adjectives|nouns|phrases|expressions|box|use to)|Read.*(?:words.*box|complete)|Read and write\.?$|Match.*(?:words|adjectives).*(?:sentences|box))/i;
+const header=/^(?:\d+[.)]?\s+)?(?:Listen.*complete|Complete.*(?:words|verbs|adjectives|nouns|phrases|expressions|box|use to)|Read.*(?:words.*box|complete)|Read and write\.?$|Match.*(?:words|adjectives).*(?:sentences|box))/i;
 const handwriting=/Dekko|Overlock|handwrit|Comic|Cursive|Script/i;
 const answerText=(value:string)=>value.trim().replace(/[.,;:!?]+$/,'');
 /** Preserve word-bank phrase boundaries and filled gap geometry before flattening the PDF. */
@@ -26,7 +26,7 @@ export function extractWordBankPage(items:Run[],fonts:Record<string,string>={},a
   const bankRows:typeof rows=[];
   if(!grammar){
    for(let n=i+1;n<last&&row.y-rows[n].y<65;n++){
-    const r=rows[n];if(/^\d|[.!?]/.test(r.text)||r.items.length<2)break;
+    const r=rows[n];if(/^\d|[.!?]/.test(r.text)||r.items.length<2&&!r.text.includes('|'))break;
     bankRows.push(r);
    }
    if(!bankRows.length)continue;
@@ -48,6 +48,7 @@ export function extractWordBankPage(items:Run[],fonts:Record<string,string>={},a
    for(const cells of bankCells.filter(c=>c!==base))for(const cell of cells){const distances=base.map(b=>Math.min(Math.abs((cell.x+cell.right-b.x-b.right)/2),Math.abs(cell.x-b.x)));const index=distances.indexOf(Math.min(...distances));if(distances[index]>Math.max(12,cell.height*2.5)){aligned=false;break;}columns[index].push(cell);}
    if(aligned)options.push(...columns.map(c=>c.sort((a,b)=>b.y-a.y).map(v=>v.value).join(' ')));else options.push(...bankCells.flatMap(c=>c.map(v=>v.value)));
   }else options.push(...bankCells.flatMap(c=>c.map(v=>v.value)));
+  if(options.some(o=>o.includes('|'))){const split=options.flatMap(o=>o.split(/\s*\|\s*/).map(v=>v.trim()).filter(Boolean));options.splice(0,options.length,...split);}
   if(grammar)options.push('used to','use to',"didn't use to",'did','Did','did you use to');
   if(options.length<2||options.length>40||new Set(options).size!==options.length)continue;
   const changeForm=/\b(?:correct|appropriate)\s+(?:[a-z]+\s+){0,3}form\b|change.*form/i.test(row.text)&&!grammar;
@@ -140,6 +141,6 @@ export function extractWordBankPage(items:Run[],fonts:Record<string,string>={},a
  }
  const writtenAnswers:ExerciseMark[]=[];
  for(const {choice,...span} of written){const previous=writtenAnswers.at(-1),between=previous?text.slice(previous.end,span.start):'';if(!choice&&previous&&!previous.kind&&/\n/.test(between)&&/^\s*$/.test(between)){previous.end=span.end;previous.multiline=true;}else writtenAnswers.push({...span,id:crypto.randomUUID(),...(choice?{...choice,kind:'choice' as const,inline:true}:{})});}
- return {text,wordBanks:banks.filter(b=>b.gaps.length>0||b.bankMode==='write'),writtenAnswers,headerRemoved:cleaned.removed};
+ return {text,wordBanks:banks.filter(b=>b.gaps.length>0||b.bankMode==='write'||/_+[^_\n]+_+/.test(text.slice(b.end))),writtenAnswers,headerRemoved:cleaned.removed};
 }
 export function wordBankMarks(hints:WordBankHint[]):ExerciseMark[]{return hints.flatMap(h=>{const id=crypto.randomUUID();return [{start:h.start,end:h.end,id,kind:'wordbank' as const,options:h.options,reusable:h.reusable,...(h.bankMode?{bankMode:h.bankMode}:{})},...h.gaps.map(g=>({...g,id:crypto.randomUUID(),kind:'word-gap' as const,bankId:id,options:h.options}))]})}

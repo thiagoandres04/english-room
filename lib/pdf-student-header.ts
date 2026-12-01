@@ -4,12 +4,12 @@ import {extractPageText,type PositionedText} from './pdf-text.ts';
 // A date or score in an exercise must never be mistaken for a student form.
 const exerciseStart=/^(?:\d{1,3}[.)]?\s|(?:LISTENING|READING|WRITING|SPEAKING|GRAMMAR|VOCABULARY|USE OF ENGLISH|COMPREHENSION)(?:\s*(?:&|AND)\s*\w+)?\s*$|(?:Listen|Read|Write|Complete|Choose|Circle|Tick|Match|Answer)\b)/i;
 const labels=[
- /\b(?:student(?:['’]s)?\s+name|pupil(?:['’]s)?\s+name|full\s+name|name(?:\s+and\s+surname)?|nombre(?:\s+y\s+apellido)?|alumno(?:\/a)?)\b/i,
+ /\b(?:student(?:['’]s)?\s+(?:full\s+)?name|pupil(?:['’]s)?\s+name|full\s+name|name(?:\s+and\s+surname)?|nombre(?:\s+y\s+apellido)?|alumno(?:\/a)?)\b/i,
  /\b(?:group\s*\/\s*class|group|class|course|grupo|curso|clase)\b/i,
  /\b(?:date|fecha)\b/i,
  /\b(?:score|mark|marks|nota|puntaje|calificaci[oó]n)\b/i,
 ];
-const fieldStart=/^(?:student(?:['’]s)?\s+name|pupil(?:['’]s)?\s+name|full\s+name|name(?:\s+and\s+surname)?|nombre(?:\s+y\s+apellido)?|alumno(?:\/a)?|group\s*\/\s*class|group|class|course|grupo|curso|clase|date|fecha|score|marks?|nota|puntaje|calificaci[oó]n)(?=\s|[:：._–—-]|$)/i;
+const fieldStart=/^(?:student(?:['’]s)?\s+(?:full\s+)?name|pupil(?:['’]s)?\s+name|full\s+name|name(?:\s+and\s+surname)?|nombre(?:\s+y\s+apellido)?|alumno(?:\/a)?|group\s*\/\s*class|group|class|course|grupo|curso|clase|date|fecha|score|marks?|nota|puntaje|calificaci[oó]n)(?=\s|[:：._–—-]|$)/i;
 
 /** Drop the student form and its cover title; preserve original exercise runs. */
 export function stripPDFStudentHeader<T extends PositionedText>(items:T[]):{items:T[];removed:boolean}{
@@ -27,7 +27,7 @@ export function stripPDFStudentHeader<T extends PositionedText>(items:T[]):{item
  }
  // Require multiple fields, including a name or class, to avoid deleting titles
  // such as “Date” or a reading passage that happens to mention a score.
- if(last<0||found.size<2||(!found.has(0)&&!found.has(1)))return {items,removed:false};
+ if(last<0||(!found.has(0)&&!found.has(1))||(found.size<2&&!rows[last].items.some(r=>/_{3,}/.test(r.str))))return {items,removed:false};
  const removed=new Set(rows.slice(0,last+1).flatMap(r=>r.items));
  return {items:items.filter(i=>!removed.has(i)),removed:true};
 }

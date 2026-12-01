@@ -29,7 +29,10 @@ export function preparePDFFormItems(input:Run[],operators:{fnArray:ArrayLike<num
   return baseline?{...item,transform:[...item.transform.slice(0,5),baseline.transform[5]]}:item;
  });
  const bodyTop=Math.max(0,...items.map(i=>i.transform[5]));
+ const bankHeaders=items.filter(i=>/\b(?:words|phrases|verbs).*\bbox\b|\bbox.*\b(?:words|phrases|verbs)\b/i.test(i.str));
  for(const line of lines){
+  // A box's horizontal edges are not answer underlines.
+  if(bankHeaders.some(h=>h.transform[5]>line.y&&h.transform[5]-line.y<70&&lines.some(other=>other!==line&&Math.abs(other.x-line.x)<3&&Math.abs(other.width-line.width)<3&&Math.abs(other.y-line.y)>5&&Math.abs(other.y-line.y)<65)))continue;
   if(line.y>bodyTop+2||line.y<55)continue;
   const nearby=items.filter(i=>i.str.trim()&&Math.abs(i.transform[5]-line.y)<Math.max(5,i.height*.7));
   const occupied=nearby.some(i=>/[\p{L}\p{N}]/u.test(i.str)&&Math.min(i.transform[4]+i.width,line.x+line.width)-Math.max(i.transform[4],line.x)>Math.min(i.width*.3,5));

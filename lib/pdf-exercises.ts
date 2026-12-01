@@ -11,16 +11,16 @@ type TextRun=PositionedText&{fontName?:string};
 const normalize=(s:string)=>s.replace(/\s+/g,' ').trim();
 const instruction=/^\d{1,3}[.)]?\s+(?:Listen\b|Read the\b|Answer the\b|Choose\b|Match\b|Complete\b|Look at\b|Are the sentences\b|Do you agree\b|Write\b|Circle\b|Tick\b|Select\b)/i;
 type SourceLine={text:string;start:number;end:number};
-const letteredOption=/^([A-H])[.)]?\s+(.+)$/;
+const letteredOption=/^([A-H]|[a-h](?=[.)]))[.)]?\s+(.+)$/;
 /** Ordered labels can share a row; punctuation on a label is optional. */
 function optionsOnLine(text:string){
  const first=letteredOption.exec(text);if(!first)return null;
- const labels=[...text.matchAll(/(?:^|\s)([A-H])[.)]?\s+/g)];
- if(labels.length<2)return [{letter:first[1],text:first[2]}];
- if(labels.some((m,i)=>m[1]!==String.fromCharCode(first[1].charCodeAt(0)+i)))return null;
- return labels.map((m,i)=>({letter:m[1],text:text.slice(m.index!+m[0].length,labels[i+1]?.index??text.length).trim()}));
+ const labels=[...text.matchAll(/(?:^|\s)([A-H]|[a-h](?=[.)]))[.)]?\s+/g)];
+ if(labels.length<2)return [{letter:first[1].toUpperCase(),text:first[2]}];
+ if(labels.some((m,i)=>m[1].toUpperCase()!==String.fromCharCode(first[1].toUpperCase().charCodeAt(0)+i)))return null;
+ return labels.map((m,i)=>({letter:m[1].toUpperCase(),text:text.slice(m.index!+m[0].length,labels[i+1]?.index??text.length).trim()}));
 }
-const choiceBoundary=/^(?:\d{1,3}[.)]?\s|Score\s*:|Model answer\b|©)|^(?:LISTENING|READING|WRITING|SPEAKING|GRAMMAR|VOCABULARY|USE OF ENGLISH)(?:\s*(?:&|AND|\/)\s*(?:LISTENING|READING|WRITING|SPEAKING|GRAMMAR|VOCABULARY))?\s*$/i;
+const choiceBoundary=/^(?:\d{1,3}[.)]?\s|Score\s*:|Part \d+:|Model answer\b|©)|^(?:LISTENING|READING|WRITING|SPEAKING|GRAMMAR|VOCABULARY|USE OF ENGLISH)(?:\s*(?:&|AND|\/)\s*(?:LISTENING|READING|WRITING|SPEAKING|GRAMMAR|VOCABULARY))?\s*$/i;
 /** Read a whole question block: both the stem and each alternative may wrap.
  * New questions, section headings and scores are boundaries, not option text. */
 function readLetteredQuestion(lines:SourceLine[],start:number,occupied:ExerciseMark[]){
@@ -29,7 +29,7 @@ function readLetteredQuestion(lines:SourceLine[],start:number,occupied:ExerciseM
  for(;first<lines.length&&first<=start+12;first++){
   const text=lines[first].text.trim();if(!text)continue;
   if(choiceBoundary.test(text)||blocked(first))return null;
-  const option=letteredOption.exec(text);if(option){if(option[1]!=='A')return null;break;}
+  const option=letteredOption.exec(text);if(option){if(option[1].toUpperCase()!=='A')return null;break;}
  }
  if(first>=lines.length||first>start+12)return null;
  const options:string[]=[];let end=first,blank=false;
@@ -163,7 +163,7 @@ export function detectExercises(text:string,hints:AnswerHint[]=[],wordBanks:Word
   if(inlineFound)continue;
   if(/^\d{1,3}[.)]?\s/.test(line)||/[_…]{2,}/.test(line)){
    const question=readLetteredQuestion(lines,i,marks);
-   if(question){addChoice(i,question.end,question.prompt,question.options);i=question.end;continue;}
+   if(question){const typed=/_+([^_\n]+?)_{2,}/.exec(question.prompt)?.[1]?.trim();const norm=(v:string)=>v.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();const key=typed?question.options.find(o=>norm(o.replace(/^[A-H]\s+/,''))===norm(typed)):undefined;addChoice(i,question.end,question.prompt.replace(/_+[^_\n]+?_{2,}/g,'____'),question.options,key);i=question.end;continue;}
   }
   if(matchingOptions){
    const match=/^(\d{1,3}|[A-H])[.)]?\s+(.+?)\s+([A-H]|\d{1,2})$/.exec(line);
@@ -196,6 +196,17 @@ export function detectExercises(text:string,hints:AnswerHint[]=[],wordBanks:Word
    i=end-1;
   }
  }
+ for(let i=marks.length-1;i>=0;i--){const m=marks[i];if(m.kind==='choice'&&m.prompt&&/_+[^_]+_{2,}/.test(text.slice(m.start,m.end))&&/\([^)]*\/[^)]*\)/.test(text.slice(m.start,m.end)))marks.splice(i,1);}
+ // Typed solutions between underscore runs form ONE answer, including its padding.
+ for(const match of text.matchAll(/_+([ \t]*[\p{L}\p{N}][^_\n]*?)_{2,}/gu)){
+  const start=match.index!,end=start+match[0].length;if(marks.some(m=>m.start<end&&m.end>start))continue;
+  const answer=match[1].trim();const bank=[...marks].filter(m=>m.kind==='wordbank'&&m.end<=start).sort((a,b)=>b.start-a.start)[0];
+  const between=bank?text.slice(bank.end,start):'';
+  const wordGap=bank&&bank.bankMode!=='write'&&bank.options?.some(o=>o.toLowerCase()===answer.toLowerCase())&&!/\n\s*(?:Part \d+:|\d+[.)]?\s+(?:Read|Write|Choose|Complete|Listen))/i.test(between);
+  marks.push({id:crypto.randomUUID(),start,end,answer,blank:true,...(wordGap?{kind:'word-gap' as const,bankId:bank.id,options:bank.options}:{wide:answer.length>35})});
+ }
+ // A slash inside a verb cue (you / do) is not a choice exercise.
+
  marks.push(...blankFields(text,marks,wordBanks));
  return marks.sort((a,b)=>a.start-b.start);
 }

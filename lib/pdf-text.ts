@@ -76,7 +76,7 @@ export function extractPageText(items:PositionedText[],glyphText?:string):string
       const paragraph=gap>Math.max(normalGap*1.35,Math.max(previous.height,current.height)*1.95);
       const previousLeft=Math.min(...previous.runs.map(r=>r.x));const currentLeft=Math.min(...current.runs.map(r=>r.x));
       const previousRight=Math.max(...previous.runs.map(r=>r.x+r.width));
-      const lineStartsItem=/^(?:\d{1,3}[.)]?\s|[A-E][.)]?\s|Score:|LISTENING|READING|Model answer)/u.test(contents[i]);
+      const lineStartsItem=/^(?:\d{1,3}[.)]?\s|[A-E][.)]?\s|Score:|Part \d+:|[a-h][.)]\s|LISTENING|READING|Model answer)/u.test(contents[i]);
       // Long prose lines wrap to the viewport; question/answer pairs, numbered
       // items and options retain their own line. Keep real paragraph spacing.
       const structuredRow=contents[i].includes(' | ')||contents[i-1].includes(' | ');

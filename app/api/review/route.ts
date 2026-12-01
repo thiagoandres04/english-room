@@ -15,7 +15,9 @@ export async function PUT(req:Request){
   if(typeof submissionId!=='string'||!Number.isInteger(revision)||revision<0||typeof finalGrade!=='number'||!Number.isFinite(finalGrade)||finalGrade<0||finalGrade>10||Math.abs(finalGrade*100-Math.round(finalGrade*100))>0.000001||typeof feedback!=='string'||feedback.length>10000||!writingFeedback||typeof writingFeedback!=='object'||Array.isArray(writingFeedback))return json({error:'Ingresá una nota final entre 0 y 10 (hasta dos decimales) y revisá la devolución.'},400);
   const row=await env.DB!.prepare('SELECT e.body,s.grading_status,s.grading_started FROM submissions s JOIN exams e ON e.id=s.exam_id WHERE s.id=? AND e.owner=?').bind(submissionId,user.owner).first<any>();
   if(!row)return json({error:'No encontramos esa entrega en tu cuenta.'},404);
-  const writing=withAnswerSizes(JSON.parse(row.body)).filter(isWriting);const ids=new Set(writing.map(p=>p.id!));
+  const parts=withAnswerSizes(JSON.parse(row.body));const writing=parts.filter(isWriting);
+  const objectiveFeedback=data.objectiveFeedback??{};const objectiveIds=new Set(parts.filter(p=>p.answer!==undefined&&!isWriting(p)).map(p=>p.id));
+  if(!objectiveFeedback||typeof objectiveFeedback!=='object'||Array.isArray(objectiveFeedback)||Object.entries(objectiveFeedback).some(([id,value])=>!objectiveIds.has(id)||typeof value!=='boolean'))return json({error:'Revisá las marcas de correcta o incorrecta de cada respuesta.'},400);const ids=new Set(writing.map(p=>p.id!));
   const clean:Record<string,WritingComment>={};
   for(const [id,note] of Object.entries(writingFeedback)){
    const n=note as WritingComment;
@@ -24,12 +26,12 @@ export async function PUT(req:Request){
   }
   const updated=new Date().toISOString();const stale=new Date(Date.now()-120000).toISOString();
   // The conditional upsert protects edits from another tab and an active AI claim.
-  const saved=await env.DB!.prepare(`INSERT INTO submission_reviews(submission_id,final_grade,feedback,writing_feedback,reviewed_by,updated,revision)
-   SELECT ?,?,?,?,?,?,1 WHERE EXISTS (SELECT 1 FROM submissions WHERE id=? AND (grading_status!='processing' OR grading_started IS NULL OR grading_started<?)) AND (?=0 OR EXISTS (SELECT 1 FROM submission_reviews WHERE submission_id=?))
-   ON CONFLICT(submission_id) DO UPDATE SET final_grade=excluded.final_grade,feedback=excluded.feedback,writing_feedback=excluded.writing_feedback,reviewed_by=excluded.reviewed_by,updated=excluded.updated,revision=submission_reviews.revision+1
-   WHERE submission_reviews.revision=? RETURNING revision`).bind(submissionId,finalGrade,feedback.trim(),JSON.stringify(clean),user.userId,updated,submissionId,stale,revision,submissionId,revision).first<{revision:number}>();
+  const saved=await env.DB!.prepare(`INSERT INTO submission_reviews(submission_id,final_grade,feedback,writing_feedback,objective_feedback,reviewed_by,updated,revision)
+   SELECT ?,?,?,?,?,?,?,1 WHERE EXISTS (SELECT 1 FROM submissions WHERE id=? AND (grading_status!='processing' OR grading_started IS NULL OR grading_started<?)) AND (?=0 OR EXISTS (SELECT 1 FROM submission_reviews WHERE submission_id=?))
+   ON CONFLICT(submission_id) DO UPDATE SET final_grade=excluded.final_grade,feedback=excluded.feedback,writing_feedback=excluded.writing_feedback,objective_feedback=excluded.objective_feedback,reviewed_by=excluded.reviewed_by,updated=excluded.updated,revision=submission_reviews.revision+1
+   WHERE submission_reviews.revision=? RETURNING revision`).bind(submissionId,finalGrade,feedback.trim(),JSON.stringify(clean),JSON.stringify(objectiveFeedback),user.userId,updated,submissionId,stale,revision,submissionId,revision).first<{revision:number}>();
   if(!saved)return json({error:row.grading_status==='processing'&&row.grading_started>stale?'Esperá a que termine la corrección con IA y volvé a guardar.':'La corrección cambió en otra pestaña o dispositivo. Volvé a abrir la entrega para ver la versión guardada antes de editar.'},409);
-  const review:TeacherReview={finalGrade,feedback:feedback.trim(),writingFeedback:clean,updated,revision:saved.revision};
+  const review:TeacherReview={finalGrade,feedback:feedback.trim(),writingFeedback:clean,objectiveFeedback,updated,revision:saved.revision};
   return json({review});
  }catch{return json({error:'No se pudo guardar la corrección. Tus comentarios siguen en pantalla; intentá de nuevo.'},503);}
 }
